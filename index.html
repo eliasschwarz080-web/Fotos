@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Camera Snapshot Test</title>
+  <style>
+    body { font-family: system-ui, Arial; display:flex; gap:16px; padding:20px; align-items:flex-start; }
+    video, canvas { border:1px solid #ccc; border-radius:8px; max-width:100%; }
+    .controls { display:flex; flex-direction:column; gap:8px; }
+    button{ padding:8px 12px; border-radius:8px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div>
+    <video id="video" autoplay playsinline width="480" height="360"></video>
+    <div>
+      <small id="status">Kamera inaktiv</small>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn">Kamera starten</button>
+    <button id="snapBtn" disabled>Foto machen</button>
+    <button id="stopBtn" disabled>Kamera stoppen</button>
+
+    <canvas id="canvas" width="480" height="360" style="display:none"></canvas>
+
+    <a id="downloadLink" style="display:none" download="snapshot.png">Foto herunterladen</a>
+
+    <p style="max-width:300px">
+      Hinweis: Diese Seite macht das Foto lokal im Browser. Du musst zustimmen, wenn die Kamera angefragt wird.
+    </p>
+  </div>
+
+  <script>
+    const startBtn = document.getElementById('startBtn');
+    const snapBtn = document.getElementById('snapBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const downloadLink = document.getElementById('downloadLink');
+    const status = document.getElementById('status');
+
+    let stream = null;
+
+    async function startCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        status.textContent = 'Kamera aktiv';
+        snapBtn.disabled = false;
+        stopBtn.disabled = false;
+      } catch (err) {
+        status.textContent = 'Kamera nicht verfügbar oder abgelehnt';
+        console.error(err);
+        alert('Kamerazugriff abgelehnt oder nicht verfügbar.');
+      }
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+        video.srcObject = null;
+        status.textContent = 'Kamera gestoppt';
+        snapBtn.disabled = true;
+        stopBtn.disabled = true;
+      }
+    }
+
+    function takeSnapshot() {
+      const ctx = canvas.getContext('2d');
+      canvas.width = video.videoWidth || 480;
+      canvas.height = video.videoHeight || 360;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+        downloadLink.style.display = 'inline-block';
+        downloadLink.textContent = 'Foto herunterladen (rechte Maustaste -> Speichern falls nötig)';
+      }, 'image/png');
+    }
+
+    startBtn.addEventListener('click', startCamera);
+    stopBtn.addEventListener('click', stopCamera);
+    snapBtn.addEventListener('click', takeSnapshot);
+
+    // Sauber stoppen wenn Tab geschlossen wird
+    window.addEventListener('beforeunload', () => stopCamera());
+  </script>
+</body>
+</html>
